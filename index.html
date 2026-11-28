@@ -9,9 +9,14 @@
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>💰 PocketMoney Tracker</h1>
-      <p>ระบบบันทึกและวิเคราะห์รายรับ-รายจ่ายสำหรับนักเรียน</p>
+    <header class="app-header">
+      <div class="header-text">
+        <h1>💰 PocketMoney Tracker</h1>
+        <p>ระบบบันทึกและวิเคราะห์รายรับ-รายจ่ายสำหรับนักเรียน</p>
+      </div>
+      <button type="button" id="themeToggleBtn" class="theme-toggle-btn" aria-label="สลับโหมดสว่างและโหมดมืด">
+        🌙 โหมดมืด
+      </button>
     </header>
 
     <!-- แถบงบประมาณรายจ่าย + เลือกระยะเวลา -->
@@ -47,24 +52,6 @@
         <span>รายจ่ายรวม</span>
         <h2 id="totalExpense">฿0</h2>
       </div>
-    </section>
-
-    <!-- เป้าหมายเงินออม -->
-    <section class="savings-card">
-      <div class="savings-header">
-        <div class="savings-title-group">
-          <span class="savings-badge">🎯 เป้าหมายเงินออม</span>
-          <input type="text" id="goalName" placeholder="เช่น ซื้อหูฟัง / ค่าเทอม" value="เงินออมสำรอง" />
-        </div>
-        <div class="savings-target-group">
-          <label for="goalTarget">เป้าหมาย (บาท):</label>
-          <input type="number" id="goalTarget" min="1" step="50" value="2000" />
-        </div>
-      </div>
-      <div class="progress-bg">
-        <div id="goalProgress" class="progress-fill savings-fill"></div>
-      </div>
-      <p id="goalStatus" class="budget-status">เก็บได้แล้ว ฿0 / ฿2,000 (0%)</p>
     </section>
 
     <!-- ฟอร์มเพิ่ม/แก้ไขรายการ + กราฟสัดส่วนรายจ่าย -->
