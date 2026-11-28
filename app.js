@@ -1,10 +1,9 @@
-// โหลดข้อมูลจาก localStorage
+// โหลดข้อมูลและการตั้งค่าจาก localStorage
 let transactions = JSON.parse(localStorage.getItem("pm_transactions")) || [];
 let budgetLimit = Number(localStorage.getItem("pm_budget_limit")) || 3000;
 let budgetPeriod = localStorage.getItem("pm_budget_period") || "monthly";
-let goalName = localStorage.getItem("pm_goal_name") || "เงินออมสำรอง";
-let goalTarget = Number(localStorage.getItem("pm_goal_target")) || 2000;
 let gasWebAppUrl = localStorage.getItem("pm_gas_url") || "";
+let currentTheme = localStorage.getItem("pm_theme") || "light";
 
 let expenseChart = null;
 let selectedPeriod = "all";
@@ -26,6 +25,7 @@ const BUDGET_PERIOD_LABELS = {
 };
 
 // อ้างอิง Element ในหน้าเว็บ
+const themeToggleBtn = document.getElementById("themeToggleBtn");
 const form = document.getElementById("transactionForm");
 const formTitleEl = document.getElementById("formTitle");
 const submitBtnEl = document.getElementById("submitBtn");
@@ -39,10 +39,6 @@ const budgetLimitInput = document.getElementById("budgetLimit");
 const budgetPeriodSelect = document.getElementById("budgetPeriod");
 const budgetProgress = document.getElementById("budgetProgress");
 const budgetStatus = document.getElementById("budgetStatus");
-const goalNameInput = document.getElementById("goalName");
-const goalTargetInput = document.getElementById("goalTarget");
-const goalProgressEl = document.getElementById("goalProgress");
-const goalStatusEl = document.getElementById("goalStatus");
 const insightListEl = document.getElementById("insightList");
 const emptyChartText = document.getElementById("emptyChartText");
 const clearAllBtn = document.getElementById("clearAllBtn");
@@ -56,19 +52,38 @@ const syncStatusEl = document.getElementById("syncStatus");
 const periodButtons = document.querySelectorAll(".filter-btn");
 const filterCategorySelect = document.getElementById("filterCategory");
 
-// ตั้งค่าเริ่มต้นให้ช่องอินพุต
+// ตั้งค่าเริ่มต้น
 if (budgetLimitInput) budgetLimitInput.value = budgetLimit;
 if (budgetPeriodSelect) budgetPeriodSelect.value = budgetPeriod;
-if (goalNameInput) goalNameInput.value = goalName;
-if (goalTargetInput) goalTargetInput.value = goalTarget;
 if (gasUrlInput) gasUrlInput.value = gasWebAppUrl;
 
+// ==========================================
+// 1. ระบบโหมดมืด / โหมดสว่าง (Dark Mode)
+// ==========================================
+function applyTheme(theme) {
+  currentTheme = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", currentTheme);
+  localStorage.setItem("pm_theme", currentTheme);
+
+  if (themeToggleBtn) {
+    themeToggleBtn.textContent = currentTheme === "dark" ? "☀️ โหมดสว่าง" : "🌙 โหมดมืด";
+  }
+
+  // วาดกราฟใหม่เพื่อให้สีตัวอักษร Legend เข้ากับธีม
+  renderChart(getFilteredTransactions());
+}
+
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    applyTheme(currentTheme === "dark" ? "light" : "dark");
+  });
+}
+
+// บันทึกข้อมูลลง localStorage
 function saveData() {
   localStorage.setItem("pm_transactions", JSON.stringify(transactions));
   localStorage.setItem("pm_budget_limit", budgetLimit.toString());
   localStorage.setItem("pm_budget_period", budgetPeriod);
-  localStorage.setItem("pm_goal_name", goalName);
-  localStorage.setItem("pm_goal_target", goalTarget.toString());
   localStorage.setItem("pm_gas_url", gasWebAppUrl);
 }
 
@@ -159,7 +174,9 @@ function resetFilters() {
   });
 }
 
-// โหมดแก้ไขรายการย้อนหลัง
+// ==========================================
+// 2. เพิ่ม / แก้ไข / ลบรายการ
+// ==========================================
 function startEditTransaction(id) {
   const target = transactions.find((item) => item.id === id);
   if (!target) return;
@@ -268,22 +285,6 @@ if (budgetPeriodSelect) {
   });
 }
 
-if (goalNameInput) {
-  goalNameInput.addEventListener("input", (e) => {
-    goalName = e.target.value;
-    saveData();
-    updateSavingsGoal();
-  });
-}
-
-if (goalTargetInput) {
-  goalTargetInput.addEventListener("input", (e) => {
-    goalTarget = Math.max(1, Number(e.target.value) || 1);
-    saveData();
-    updateSavingsGoal();
-  });
-}
-
 periodButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     periodButtons.forEach((b) => b.classList.remove("active"));
@@ -301,7 +302,7 @@ if (filterCategorySelect) {
 }
 
 // ==========================================
-// 1. ระบบ Export / Import JSON (สำรองข้อมูลทั้งระบบ)
+// 3. ระบบ Export / Import JSON
 // ==========================================
 function exportToJson() {
   const backupData = {
@@ -309,9 +310,7 @@ function exportToJson() {
     exportedAt: new Date().toISOString(),
     settings: {
       budgetLimit,
-      budgetPeriod,
-      goalName,
-      goalTarget
+      budgetPeriod
     },
     transactions
   };
@@ -357,14 +356,10 @@ function handleImportJson(event) {
       if (parsed.settings) {
         if (typeof parsed.settings.budgetLimit === "number") budgetLimit = parsed.settings.budgetLimit;
         if (parsed.settings.budgetPeriod) budgetPeriod = parsed.settings.budgetPeriod;
-        if (parsed.settings.goalName) goalName = parsed.settings.goalName;
-        if (typeof parsed.settings.goalTarget === "number") goalTarget = parsed.settings.goalTarget;
       }
 
       if (budgetLimitInput) budgetLimitInput.value = budgetLimit;
       if (budgetPeriodSelect) budgetPeriodSelect.value = budgetPeriod;
-      if (goalNameInput) goalNameInput.value = goalName;
-      if (goalTargetInput) goalTargetInput.value = goalTarget;
 
       cancelEdit();
       resetFilters();
@@ -390,7 +385,7 @@ if (importJsonBtn && importJsonFile) {
 }
 
 // ==========================================
-// 2. ระบบเชื่อมต่อ Google Sheets ผ่าน Google Apps Script
+// 4. ระบบเชื่อมต่อ Google Sheets ผ่าน Google Apps Script
 // ==========================================
 if (gasUrlInput) {
   gasUrlInput.addEventListener("input", (e) => {
@@ -418,7 +413,6 @@ async function syncToGoogleSheets() {
   }
 
   try {
-    // ใช้ mode: "no-cors" และ text/plain เพื่อหลีกเลี่ยง CORS Preflight ของ Google Apps Script
     await fetch(url, {
       method: "POST",
       mode: "no-cors",
@@ -428,8 +422,6 @@ async function syncToGoogleSheets() {
       body: JSON.stringify({
         budgetLimit,
         budgetPeriod,
-        goalName,
-        goalTarget,
         transactions
       })
     });
@@ -455,7 +447,7 @@ if (syncSheetsBtn) {
 }
 
 // ==========================================
-// 3. ระบบ Export CSV
+// 5. ระบบ Export CSV
 // ==========================================
 function escapeCsvCell(value) {
   const str = String(value ?? "");
@@ -501,7 +493,7 @@ if (exportCsvBtn) {
 }
 
 // ==========================================
-// 4. การคำนวณงบประมาณ เงินออม Insight กราฟ และรายการ
+// 6. การคำนวณงบประมาณ Insight กราฟ และรายการ
 // ==========================================
 function updateSummaryAndBudget() {
   const income = transactions
@@ -520,7 +512,7 @@ function updateSummaryAndBudget() {
     remainingLabelEl.textContent = `งบคงเหลือ (${periodText})`;
   }
   totalBalanceEl.textContent = formatMoney(remainingBudget);
-  totalBalanceEl.style.color = remainingBudget < 0 ? "#ef4444" : "#2563eb";
+  totalBalanceEl.style.color = remainingBudget < 0 ? "var(--danger)" : "var(--primary)";
   totalIncomeEl.textContent = formatMoney(income);
   totalExpenseEl.textContent = formatMoney(expense);
 
@@ -536,37 +528,6 @@ function updateSummaryAndBudget() {
   } else {
     budgetProgress.style.backgroundColor = "#10b981";
     budgetStatus.textContent = `ใช้ไป${periodText}แล้ว ${formatMoney(periodExpense)} / ${formatMoney(budgetLimit)} (${percent}%)`;
-  }
-
-  updateSavingsGoal();
-}
-
-function updateSavingsGoal() {
-  if (!goalProgressEl || !goalStatusEl) return;
-
-  const income = transactions
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const expense = transactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const netSaved = Math.max(0, income - expense);
-  const safeTarget = Math.max(1, goalTarget);
-  const rawPercent = Math.round((netSaved / safeTarget) * 100);
-  const barPercent = Math.min(100, rawPercent);
-  const activeTitle = (goalName || "เป้าหมายเงินออม").trim();
-
-  goalProgressEl.style.width = `${barPercent}%`;
-
-  if (netSaved >= safeTarget) {
-    goalProgressEl.style.backgroundColor = "#10b981";
-    goalStatusEl.textContent = `🎉 บรรลุเป้าหมาย "${activeTitle}" แล้ว! เก็บได้ ${formatMoney(netSaved)} / ${formatMoney(safeTarget)} (${rawPercent}%)`;
-  } else {
-    goalProgressEl.style.backgroundColor = "#8b5cf6";
-    const remaining = safeTarget - netSaved;
-    goalStatusEl.textContent = `"${activeTitle}": เก็บได้ ${formatMoney(netSaved)} / ${formatMoney(safeTarget)} (${rawPercent}%) — ขาดอีก ${formatMoney(remaining)}`;
   }
 }
 
@@ -646,6 +607,7 @@ function renderHistory(filteredItems) {
 function renderChart(filteredItems) {
   const expenses = (filteredItems || []).filter((t) => t.type === "expense");
   const canvas = document.getElementById("expenseChart");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
 
   if (expenses.length === 0) {
@@ -667,6 +629,7 @@ function renderChart(filteredItems) {
   const labels = Object.keys(categoryTotals);
   const data = Object.values(categoryTotals);
   const colors = labels.map((label) => CATEGORY_COLORS[label] || "#6b7280");
+  const legendColor = currentTheme === "dark" ? "#cbd5e1" : "#334155";
 
   if (expenseChart) {
     expenseChart.destroy();
@@ -678,13 +641,20 @@ function renderChart(filteredItems) {
       labels,
       datasets: [{
         data,
-        backgroundColor: colors
+        backgroundColor: colors,
+        borderColor: currentTheme === "dark" ? "#111827" : "#ffffff",
+        borderWidth: 2
       }]
     },
     options: {
       responsive: true,
       plugins: {
-        legend: { position: "bottom" }
+        legend: {
+          position: "bottom",
+          labels: {
+            color: legendColor
+          }
+        }
       }
     }
   });
@@ -702,4 +672,6 @@ function renderAll() {
   renderFilteredView();
 }
 
+// เริ่มทำงานเมื่อเปิดหน้าเว็บ
+applyTheme(currentTheme);
 renderAll();
