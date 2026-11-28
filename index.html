@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PocketMoney Tracker - บันทึกรายรับรายจ่ายนักเรียน</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>💰 PocketMoney Tracker</h1>
+      <p>ระบบบันทึกและวิเคราะห์รายรับ-รายจ่ายสำหรับนักเรียน</p>
+    </header>
+
+    <!-- แถบงบประมาณรายจ่าย + เลือกระยะเวลา -->
+    <section class="budget-bar-card">
+      <div class="budget-header">
+        <div class="budget-title-group">
+          <label for="budgetLimit">งบรายจ่าย (บาท):</label>
+          <select id="budgetPeriod" class="filter-select" aria-label="ระยะเวลาของงบประมาณ">
+            <option value="daily">รายวัน</option>
+            <option value="weekly">รายสัปดาห์</option>
+            <option value="monthly" selected>รายเดือน</option>
+          </select>
+        </div>
+        <input type="number" id="budgetLimit" min="0" step="50" value="3000" />
+      </div>
+      <div class="progress-bg">
+        <div id="budgetProgress" class="progress-fill"></div>
+      </div>
+      <p id="budgetStatus" class="budget-status">ใช้ไปแล้ว ฿0 / ฿3,000 (0%)</p>
+    </section>
+
+    <!-- การ์ดสรุปยอด -->
+    <section class="summary-grid">
+      <div class="card balance">
+        <span id="remainingLabel">งบคงเหลือ (รายเดือน)</span>
+        <h2 id="totalBalance">฿0</h2>
+      </div>
+      <div class="card income">
+        <span>รายรับรวม</span>
+        <h2 id="totalIncome">฿0</h2>
+      </div>
+      <div class="card expense">
+        <span>รายจ่ายรวม</span>
+        <h2 id="totalExpense">฿0</h2>
+      </div>
+    </section>
+
+    <!-- เป้าหมายเงินออม -->
+    <section class="savings-card">
+      <div class="savings-header">
+        <div class="savings-title-group">
+          <span class="savings-badge">🎯 เป้าหมายเงินออม</span>
+          <input type="text" id="goalName" placeholder="เช่น ซื้อหูฟัง / ค่าเทอม" value="เงินออมสำรอง" />
+        </div>
+        <div class="savings-target-group">
+          <label for="goalTarget">เป้าหมาย (บาท):</label>
+          <input type="number" id="goalTarget" min="1" step="50" value="2000" />
+        </div>
+      </div>
+      <div class="progress-bg">
+        <div id="goalProgress" class="progress-fill savings-fill"></div>
+      </div>
+      <p id="goalStatus" class="budget-status">เก็บได้แล้ว ฿0 / ฿2,000 (0%)</p>
+    </section>
+
+    <!-- ฟอร์มเพิ่ม/แก้ไขรายการ + กราฟสัดส่วนรายจ่าย -->
+    <main class="main-grid">
+      <section class="panel">
+        <h3 id="formTitle">📝 เพิ่มรายการใหม่</h3>
+        <form id="transactionForm">
+          <div class="form-group">
+            <label for="type">ประเภท</label>
+            <select id="type" required>
+              <option value="expense">รายจ่าย (-)</option>
+              <option value="income">รายรับ (+)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="category">หมวดหมู่</label>
+            <select id="category" required>
+              <option value="อาหารและเครื่องดื่ม">อาหารและเครื่องดื่ม</option>
+              <option value="การเดินทาง">การเดินทาง</option>
+              <option value="การเรียนและอุปกรณ์">การเรียนและอุปกรณ์</option>
+              <option value="ความบันเทิงและเกม">ความบันเทิงและเกม</option>
+              <option value="ค่าขนม/เงินออม">ค่าขนม / รายรับอื่นๆ</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="amount">จำนวนเงิน (บาท)</label>
+            <input type="number" id="amount" placeholder="เช่น 45" min="0.01" step="any" required />
+          </div>
+
+          <div class="form-group">
+            <label for="note">รายละเอียด / โน้ต</label>
+            <input type="text" id="note" placeholder="เช่น ข้าวมันไก่โรงอาหาร" required />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submitBtn" class="btn-primary">บันทึกรายการ</button>
+            <button type="button" id="cancelEditBtn" class="btn-cancel-edit" style="display: none;">ยกเลิก</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h3>📊 สัดส่วนรายจ่ายตามหมวดหมู่</h3>
+        <div class="chart-wrapper">
+          <canvas id="expenseChart"></canvas>
+        </div>
+        <p id="emptyChartText" class="muted-text">ยังไม่มีข้อมูลรายจ่ายสำหรับแสดงกราฟ</p>
+      </section>
+    </main>
+
+    <!-- กล่องสรุป Insight อัตโนมัติ -->
+    <section class="insight-card" id="insightSection">
+      <h3>💡 สรุป Insight การใช้เงินอัตโนมัติ</h3>
+      <div id="insightList" class="insight-grid"></div>
+    </section>
+
+    <!-- สำรองข้อมูล JSON และเชื่อมต่อ Google Sheets -->
+    <section class="panel sync-card">
+      <div class="sync-header">
+        <h3>☁️ สำรองข้อมูล & เชื่อมต่อ Google Sheets</h3>
+        <div class="sync-json-actions">
+          <button type="button" id="exportJsonBtn" class="btn-secondary-outline">Export JSON</button>
+          <button type="button" id="importJsonBtn" class="btn-secondary-outline">Import JSON</button>
+          <input type="file" id="importJsonFile" accept=".json,application/json" style="display: none;" />
+        </div>
+      </div>
+
+      <div class="sheets-row">
+        <input
+          type="url"
+          id="gasUrlInput"
+          placeholder="วางลิงก์ Google Apps Script Web App (https://script.google.com/macros/s/.../exec)"
+        />
+        <button type="button" id="syncSheetsBtn" class="btn-sheets">ส่งขึ้น Google Sheets</button>
+      </div>
+      <p id="syncStatus" class="budget-status">รองรับการสำรองข้อมูลเป็นไฟล์ .json และซิงก์ขึ้น Google Sheets ฟรี</p>
+    </section>
+
+    <!-- ประวัติรายการย้อนหลัง + ตัวกรอง -->
+    <section class="panel history-section">
+      <div class="history-header">
+        <h3>🕒 ประวัติรายการ</h3>
+        <div class="history-actions">
+          <button type="button" id="exportCsvBtn" class="btn-secondary-outline">Export CSV</button>
+          <button type="button" id="clearAllBtn" class="btn-danger-outline">ล้างข้อมูลทั้งหมด</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="period-buttons" role="group" aria-label="ตัวกรองช่วงเวลา">
+          <button type="button" class="filter-btn active" data-period="all">ทั้งหมด</button>
+          <button type="button" class="filter-btn" data-period="today">วันนี้</button>
+          <button type="button" class="filter-btn" data-period="week">สัปดาห์นี้</button>
+        </div>
+
+        <select id="filterCategory" class="filter-select" aria-label="ตัวกรองหมวดหมู่">
+          <option value="all">ทุกหมวดหมู่</option>
+          <option value="อาหารและเครื่องดื่ม">อาหารและเครื่องดื่ม</option>
+          <option value="การเดินทาง">การเดินทาง</option>
+          <option value="การเรียนและอุปกรณ์">การเรียนและอุปกรณ์</option>
+          <option value="ความบันเทิงและเกม">ความบันเทิงและเกม</option>
+          <option value="ค่าขนม/เงินออม">ค่าขนม / รายรับอื่นๆ</option>
+        </select>
+      </div>
+
+      <ul id="transactionList" class="transaction-list"></ul>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
